@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Cozy Café Chain</title>
+    <style>
+        body { background-color: #fdf6e3; font-family: 'Segoe UI', sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; overflow: hidden; }
+        #app { width: 400px; background: white; padding: 40px 30px; border-radius: 25px; border: 8px solid #faedcd; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.1); position: relative; }
+        
+        #audio-unlock { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(253, 246, 227, 0.98); z-index: 100; display: flex; flex-direction: column; justify-content: center; align-items: center; cursor: pointer; }
+
+        .screen { display: none; }
+        .active { display: block; }
+        button { width: 100%; padding: 15px; margin: 10px 0; border: none; border-radius: 50px; font-size: 18px; cursor: pointer; font-weight: bold; color: white; transition: 0.2s; }
+        button:hover { opacity: 0.8; transform: translateY(-1px); }
+        
+        .btn-start { background-color: #a5a58d; }
+        .btn-diff { background-color: #b7b7a4; }
+        .btn-quit { background-color: #ddb892; }
+        .btn-send { background-color: #a5a58d; width: 70px; margin-left: 5px; border-radius: 12px; font-size: 14px; }
+        .btn-hint { background-color: #d4a373; width: 50px; margin-left: 5px; border-radius: 12px; font-size: 18px; }
+        
+        .btn-back-menu { position: absolute; bottom: 15px; right: 15px; width: auto; padding: 8px 15px; font-size: 12px; background-color: #e9edc9; color: #a5a58d; border-radius: 15px; border: 1px solid #ccd5ae; }
+
+        #musicBtn { position: absolute; top: 15px; right: 15px; width: 45px; height: 45px; padding: 0; background: #faedcd; color: #d4a373; border-radius: 50%; font-size: 20px; border: 2px solid #fdf6e3; z-index: 10; }
+
+        input { padding: 12px; border-radius: 15px; border: 2px solid #ddd; width: 45%; font-size: 16px; outline: none; }
+        .bubble { background: #faedcd; padding: 25px; border-radius: 20px; margin: 20px 0; font-size: 32px; color: #d4a373; font-weight: bold; border: 2px dashed #d4a373; }
+        #err { color: #e07a5f; font-size: 14px; font-weight: bold; margin-top: 10px; height: 20px; }
+        #timer { color: #e07a5f; font-weight: bold; font-size: 20px; margin-bottom: 10px; }
+        .stats { display: flex; justify-content: space-between; font-size: 12px; color: #a5a58d; font-weight: bold; margin-bottom: 5px; }
+        h1 { margin-top: 0; color: #d4a373; font-size: 28px; }
+    </style>
+</head>
+<body>
+
+    <div id="audio-unlock" onclick="unlockAudio()">
+        <h1 style="color: #d4a373;">☕ Cozy Café</h1>
+        <p style="color: #888;">Click anywhere to enter...</p>
+    </div>
+
+<div id="app">
+    <button id="musicBtn" onclick="toggleMusic()">🎵</button>
+
+    <div id="menu" class="screen active">
+        <h1>☕ Café Chain</h1>
+        <p style="color: #888; margin-bottom: 20px;">A peaceful word game</p>
+        <button class="btn-start" onclick="nav('play')">Start Game</button>
+        <button class="btn-diff" id="diffBtn" onclick="toggleDiff()">Difficulty: Cozy</button>
+        <button class="btn-quit" onclick="nav('quit')">Quit</button>
+    </div>
+
+    <div id="play" class="screen">
+        <div class="stats"><span id="scoreDisp">Chain: 0</span></div>
+        <div class="bubble" id="botWord">Apple</div>
+        <p id="hintText" style="font-weight: bold; color: #888;">Starts with E...</p>
+        <div id="timer"></div>
+        
+        <div style="display:flex; justify-content: center; align-items: center; margin-top: 10px;">
+            <input type="text" id="userInput" placeholder="Type a food..." autocomplete="off">
+            <button class="btn-send" onclick="handleGuess()">Send</button>
+            <button class="btn-hint" onclick="getHint()">💡</button>
+        </div>
+        <div id="err"></div>
+        <button class="btn-back-menu" onclick="goToMenu()">Go back to menu :3</button>
+    </div>
+
+    <div id="quit" class="screen">
+        <h1>🍂 Goodbye</h1>
+        <button class="btn-start" onclick="location.reload()">Reopen Café</button>
+    </div>
+</div>
+
+<script>
+    // --- AUDIO ---
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    let musicPlaying = false;
+
+    function unlockAudio() {
+        document.getElementById('audio-unlock').style.display = 'none';
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        startCozyMusic();
+    }
+
+    function startCozyMusic() {
+        if (musicPlaying) return;
+        musicPlaying = true;
+        const playNote = (freq, time, length) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, time);
+            gain.gain.setValueAtTime(0.05, time);
+            gain.gain.exponentialRampToValueAtTime(0.001, time + length);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(time);
+            osc.stop(time + length);
+        };
+        const loop = () => {
+            let now = audioCtx.currentTime;
+            playNote(261.63, now, 3); playNote(329.63, now + 1.5, 3);
+            playNote(392.00, now + 3, 3); playNote(349.23, now + 4.5, 3);
+            setTimeout(loop, 6000);
+        };
+        loop();
+    }
+
+    function toggleMusic() {
+        const btn = document.getElementById('musicBtn');
+        if (audioCtx.state === 'running') { audioCtx.suspend(); btn.innerText = "🔇"; } 
+        else { audioCtx.resume(); btn.innerText = "🎵"; }
+    }
+
+    // --- FUZZY MATCHING (Levenshtein) ---
+    function getLevenshtein(a, b) {
+        a = a.replace(/\s/g, ''); b = b.replace(/\s/g, ''); // Ignore spaces
+        const matrix = Array.from({ length: a.length + 1 }, () => []);
+        for (let i = 0; i <= a.length; i++) matrix[i][0] = i;
+        for (let j = 0; j <= b.length; j++) matrix[0][j] = j;
+        for (let i = 1; i <= a.length; i++) {
+            for (let j = 1; j <= b.length; j++) {
+                const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+                matrix[i][j] = Math.min(matrix[i - 1][j] + 1, matrix[i][j - 1] + 1, matrix[i - 1][j - 1] + cost);
+            }
+        }
+        return matrix[a.length][b.length];
+    }
+
+    // --- HUGE FOOD DATABASE ---
+    const foods = [
+        "apple", "apple pie", "apricot", "avocado", "almond", "anchovy", "asparagus", "artichoke", "alfredo", "arugula", "aloo tikki", "bagel", "bacon", "banana", "banana bread", "beef", "broccoli", "burger", "bean", "baguette", "baklava", "biscuit", "blueberries", "blackberries", "brownie", "burrito", "butter", "cake", "carrot", "candy", "cheese", "chicken", "cookie", "coffee", "corn", "cherry", "chocolate", "cupcake", "curry", "croissant", "calzone", "cashew", "celery", "cereal", "chips", "chowder", "clam", "couscous", "crepe", "cucumber", "donut", "date", "duck", "dumpling", "dosa", "dark chocolate", "egg", "eggplant", "espresso", "eclair", "enchilada", "edamame", "egg roll", "english muffin", "fig", "fish", "fries", "fudge", "falafel", "feta", "fettuccine", "flatbread", "french fries", "french toast", "fruit", "garlic", "grape", "guava", "ginger", "gelato", "gnocchi", "granola", "grapefruit", "gravy", "grilled cheese", "guacamole", "gyro", "honey", "ham", "hotdog", "hummus", "hamburger", "halibut", "hashbrowns", "hazelnut", "honeydew", "icecream", "ice cream", "icing", "idli", "irish stew", "italian bread", "juice", "jam", "jelly", "jambalaya", "jerky", "jicama", "kale", "kiwi", "kebab", "ketchup", "kimchi", "key lime pie", "lemon", "lime", "lettuce", "lasagna", "lamb", "lentil", "lobster", "lollipop", "lychee", "mango", "milk", "mushroom", "muffin", "macaroni", "meatball", "melon", "meringue", "miso", "mozzarella", "muesli", "mussels", "mustard", "noodle", "nut", "nacho", "naan", "nectarine", "nugget", "nutmeg", "onion", "orange", "olive", "oatmeal", "okra", "omelette", "oyster", "pizza", "pasta", "peach", "pear", "pie", "pancake", "papaya", "parmesan", "parsnip", "pastrami", "peanut", "pecan", "pepper", "pepperoni", "pickle", "pineapple", "pistachio", "plum", "pomegranate", "popcorn", "pork", "potato", "poutine", "pudding", "pumpkin", "quinoa", "quiche", "quesadilla", "quince", "rice", "ramen", "radish", "raspberry", "ravioli", "ribs", "risotto", "roast beef", "roll", "rosemary", "soup", "salad", "sushi", "steak", "strawberry", "salami", "salmon", "salsa", "samosa", "sandwich", "sausage", "scallop", "seaweed", "shrimp", "sorbet", "spaghetti", "spinach", "squash", "stew", "sugar", "tea", "toast", "tomato", "taco", "tofu", "tangerine", "tapioca", "tart", "tater tots", "tempura", "tiramisu", "tortilla", "trout", "tuna", "turkey", "turnip", "udon", "uni", "ube", "upside down cake", "vanilla", "veal", "veggie burger", "venison", "vermicelli", "vinegar", "waffle", "water", "walnut", "watermelon", "white chocolate", "wonton", "yam", "yogurt", "yellow pepper", "zucchini", "ziti", "zeppole"
+    ];
+
+    let state = { used: [], current: '', score: 0, diff: 'Cozy', timer: null };
+
+    function nav(id) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        if(id === 'play') startGame();
+    }
+
+    function goToMenu() {
+        clearInterval(state.timer);
+        nav('menu');
+    }
+
+    function toggleDiff() {
+        state.diff = (state.diff === 'Cozy') ? 'Rush' : 'Cozy';
+        const btn = document.getElementById('diffBtn');
+        btn.innerText = 'Difficulty: ' + (state.diff === 'Cozy' ? 'Cozy' : 'Rush ⏱️');
+        btn.style.backgroundColor = (state.diff === 'Cozy' ? '#b7b7a4' : '#e07a5f');
+    }
+
+    function startGame() {
+        state.used = []; state.score = 0;
+        updateScore();
+        setWord(foods[Math.floor(Math.random() * foods.length)]);
+    }
+
+    function updateScore() {
+        document.getElementById('scoreDisp').innerText = "Chain: " + state.score;
+    }
+
+    function setWord(word) {
+        state.current = word.toLowerCase();
+        state.used.push(state.current);
+        document.getElementById('botWord').innerText = word.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+        document.getElementById('userInput').value = '';
+        document.getElementById('err').innerText = '';
+        document.getElementById('hintText').innerText = "Starts with " + state.current.slice(-1).toUpperCase() + "...";
+        if(state.diff === 'Rush') startTimer();
+    }
+
+    function startTimer() {
+        clearInterval(state.timer);
+        let timeLeft = 10;
+        document.getElementById('timer').innerText = "⏱️ " + timeLeft;
+        state.timer = setInterval(() => {
+            timeLeft--;
+            document.getElementById('timer').innerText = "⏱️ " + timeLeft;
+            if(timeLeft <= 0) {
+                clearInterval(state.timer);
+                alert("Time is up! Final Chain: " + state.score);
+                nav('menu');
+            }
+        }, 1000);
+    }
+
+    function getHint() {
+        let lastChar = state.current.slice(-1);
+        let options = foods.filter(f => f[0] === lastChar && !state.used.includes(f));
+        if (options.length > 0) {
+            let fullWord = options[Math.floor(Math.random() * options.length)];
+            let partial = fullWord.substring(0, 2).toUpperCase() + ".".repeat(fullWord.length - 2);
+            document.getElementById('err').style.color = "#d4a373";
+            document.getElementById('err').innerText = "Try: " + partial;
+        }
+    }
+
+    function handleGuess() {
+        let input = document.getElementById('userInput').value.trim().toLowerCase();
+        let lastChar = state.current.slice(-1);
+
+        // Advanced matching: check for exact match or near-match (typo)
+        let match = foods.find(f => {
+            if (f === input) return true;
+            let dist = getLevenshtein(input, f);
+            return (f.length <= 4 && dist <= 1) || (f.length > 4 && dist <= 2);
+        });
+
+        if(match && match[0] === lastChar && !state.used.includes(match)) {
+            state.used.push(match);
+            state.score++;
+            updateScore();
+            clearInterval(state.timer);
+            let nextChar = match.slice(-1);
+            let options = foods.filter(f => f[0] === nextChar && !state.used.includes(f));
+            if(options.length > 0) setWord(options[Math.floor(Math.random() * options.length)]);
+            else { alert("The café is out of words! You win!"); nav('menu'); }
+        } else {
+            document.getElementById('err').style.color = "#e07a5f";
+            document.getElementById('err').innerText = "Not quite! Check the letter.";
+        }
+    }
+
+    document.getElementById('userInput').addEventListener('keypress', (e) => { if(e.key === 'Enter') handleGuess(); });
+</script>
+</body>
+</html>
